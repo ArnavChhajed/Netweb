@@ -165,7 +165,8 @@ def main() -> None:
         topic = st.text_input(
             "Enter Biotech Topic or Keyword:",
             placeholder="e.g., CRISPR gene editing, cancer immunotherapy, mRNA vaccines",
-            value=st.session_state.get("last_topic", "CRISPR gene editing"),
+            value="CRISPR gene editing",
+            key="topic_input",
         )
     with col_refresh:
         st.write("")
@@ -204,7 +205,6 @@ def main() -> None:
                     sources=selected_sources,
                     on_progress=_on_progress,
                 )
-                st.session_state["last_topic"] = topic.strip()
                 if not results["articles"]:
                     st.warning("No articles found for this topic. Try a broader keyword.")
                     st.session_state.pop("last_results", None)
