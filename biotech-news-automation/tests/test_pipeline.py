@@ -55,7 +55,7 @@ SAMPLE_PUBMED_EFETCH = """<?xml version="1.0" encoding="UTF-8"?>
       <PMID>39000001</PMID>
       <Article>
         <Abstract>
-          <AbstractText>Lipid nanoparticles achieved 92% gene editing efficiency in liver tissue.</AbstractText>
+          <AbstractText>Lipid nanoparticles achieved 92% gene editing efficiency at 10<sup>5</sup> cells (p &lt; 0.05 and fold-change &gt; 2).</AbstractText>
         </Abstract>
       </Article>
     </MedlineCitation>
@@ -108,6 +108,8 @@ def test_news_fetcher_all_three_sources_and_sorting():
     assert "<p>" not in articles[2]["description"]
     assert articles[1]["url"] == "https://pubmed.ncbi.nlm.nih.gov/39000001/"
     assert "92% gene editing efficiency" in articles[1]["description"]
+    assert "10^5 cells" in articles[1]["description"]
+    assert "p < 0.05 and fold-change > 2" in articles[1]["description"]
 
 
 def test_parse_date_compound_pubmed_and_unknown():
