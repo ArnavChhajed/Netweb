@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import re
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from typing import Dict, List, Optional, Sequence
@@ -42,6 +43,7 @@ class NewsFetcher:
             "google_news": "https://news.google.com/rss/search?q={query}&hl=en-US&gl=US&ceid=US:en",
             "pubmed_esearch": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi",
             "pubmed_esummary": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi",
+            "pubmed_efetch": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi",
             "arxiv": "https://export.arxiv.org/api/query",
         }
 
@@ -153,6 +155,7 @@ class NewsFetcher:
             )
             summary_resp.raise_for_status()
             result_map = summary_resp.json().get("result", {})
+            abstracts = self._fetch_pubmed_abstracts(id_list)
 
             articles: List[Dict] = []
             for pmid in id_list:
@@ -171,12 +174,15 @@ class NewsFetcher:
                     desc_parts.append(f"by {author_str}")
                 if pubdate:
                     desc_parts.append(f"({pubdate})")
+                citation = " ".join(desc_parts) + "."
+                abstract = abstracts.get(pmid, "")
+                description = f"{abstract} ({citation})" if abstract else citation
 
                 articles.append(
                     {
                         "title": title,
                         "url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
-                        "description": " ".join(desc_parts) + ".",
+                        "description": _clean_text(description, max_len=600),
                         "date": self._parse_date(pubdate),
                         "source": "PubMed",
                     }
@@ -185,6 +191,35 @@ class NewsFetcher:
         except Exception as exc:
             print(f"Error fetching PubMed: {exc}")
             return []
+
+    def _fetch_pubmed_abstracts(self, pmids: List[str]) -> Dict[str, str]:
+        """Fetch PubMed abstracts in one batched efetch XML call."""
+        if not pmids:
+            return {}
+        try:
+            resp = requests.get(
+                self.sources["pubmed_efetch"],
+                params={"db": "pubmed", "id": ",".join(pmids), "retmode": "xml"},
+                headers=self.headers,
+                timeout=self.timeout,
+            )
+            resp.raise_for_status()
+            root = ET.fromstring(resp.text)
+            abstracts: Dict[str, str] = {}
+            for article_el in root.findall(".//PubmedArticle"):
+                pmid_el = article_el.find(".//MedlineCitation/PMID")
+                if pmid_el is None or not pmid_el.text:
+                    continue
+                parts = [
+                    "".join(ab.itertext()).strip()
+                    for ab in article_el.findall(".//Abstract/AbstractText")
+                    if "".join(ab.itertext()).strip()
+                ]
+                if parts:
+                    abstracts[pmid_el.text.strip()] = _clean_text(" ".join(parts), max_len=500)
+            return abstracts
+        except Exception:
+            return {}
 
     def _fetch_arxiv(self, topic: str, max_articles: int) -> List[Dict]:
         """Fetch recent quantitative biology / biophysics preprints from arXiv API."""
