@@ -67,7 +67,6 @@ def _render_results(results: Dict[str, Any]) -> None:
             "Ready-to-Send Executive Email:",
             value=email_draft,
             height=380,
-            key="email_draft_preview",
         )
         slug = _safe_filename(topic)
         col_txt, col_md = st.columns(2)
