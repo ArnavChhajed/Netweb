@@ -1,90 +1,74 @@
-A multi-agent workflow automation system that fetches, summarizes, and communicates biotech news for enterprise use.
+# Biotech News Automation System
 
-## Features
+A modular **3-agent workflow** with a **Streamlit UI** that fetches the latest biotech news from **Google News**, **PubMed**, and **arXiv**, summarizes articles into executive-friendly bullet points, and drafts ready-to-send **executive emails** and **Slack messages**.
 
-- **Agent 1 (News Fetcher)**: Fetches latest biotech news from Google News and arXiv
-- **Agent 2 (Summarizer)**: Creates executive-friendly bullet point summaries using OpenAI GPT
-- **Agent 3 (Communicator)**: Generates professional email drafts
-- **Interactive UI**: Clean Streamlit interface for easy use
+## Architecture
 
-## Setup Instructions
+1. **Agent 1 — News Fetcher (`agents/news_fetcher.py`)**
+   - Queries **Google News RSS**, **PubMed (NCBI E-utilities)**, and **arXiv API**
+   - Cleans HTML, normalizes dates, deduplicates titles, and interleaves sources
+2. **Agent 2 — Summarizer (`agents/summarizer.py`)**
+   - Condenses each article into 2–3 concise, executive-friendly bullet points
+   - Supports **Demo Mode (free, no API key)**, **OpenAI**, **Google Gemini (free tier)**, and **Groq / LLaMA (free tier)**
+3. **Agent 3 — Communicator (`agents/communicator.py`)**
+   - Generates a polished **executive email draft** (downloadable as `.txt` or `.md`)
+   - Generates a formatted **Slack update** ready to copy/paste or download
+4. **Orchestrator (`agents/workflow.py`) & UI (`app.py`)**
+   - Coordinates all 3 agents with live progress updates and persists results in Streamlit session state so downloads never reset the screen
 
-### 1. Prerequisites
-- Python 3.8 or higher
-- OpenAI API key
-
-### 2. Installation
+## Quick Start
 
 ```bash
-# Clone the repository
-git clone <your-repo-url>
 cd biotech-news-automation
-
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment
-# On Windows:
-venv\Scripts\activate
-# On macOS/Linux:
-source venv/bin/activate
-
-# Install dependencies
+python3 -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 3. Configuration
+### Configure API Key (Optional)
 
-1. Copy `.env.template` to `.env`
-2. Add your OpenAI API key to the `.env` file:
-```
-OPENAI_API_KEY=your_actual_api_key_here
+You can run immediately in **Demo Mode (Free, No API Key)**, or use a free-tier LLM key:
+- **Google Gemini (free tier):** create a key at [Google AI Studio](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY`
+- **Groq / LLaMA (free tier):** create a key at [Groq Console](https://console.groq.com/keys) and set `GROQ_API_KEY`
+- **OpenAI:** set `OPENAI_API_KEY`
+
+Copy `.env.example` to `.env` (never commit `.env`):
+```bash
+cp .env.example .env
 ```
 
-### 4. Running the Application
+### Run the App
 
 ```bash
 streamlit run app.py
 ```
 
-The app will open in your browser at `http://localhost:8501`
+Then open `http://localhost:8501`, enter a topic (e.g., `CRISPR gene editing` or `cancer immunotherapy`), and click **Fetch & Process News**.
 
-## Usage
+## Running Tests
 
-1. Enter your OpenAI API key in the sidebar
-2. Type a biotech topic (e.g., "CRISPR gene editing", "cancer research")
-3. Click "Fetch & Process News"
-4. View the fetched articles, summaries, and generated email
-5. Download the email draft as .txt or .md file
+```bash
+cd biotech-news-automation
+python -m py_compile app.py agents/*.py utils/*.py
+python -m pytest -v
+```
 
 ## Project Structure
 
-```
+```text
 biotech-news-automation/
-├── app.py                 # Main Streamlit application
+├── app.py                  # Streamlit web interface
+├── requirements.txt        # Python dependencies
+├── .env.example            # Safe environment variable template
 ├── agents/
 │   ├── __init__.py
-│   ├── news_fetcher.py    # Agent 1: News fetching
-│   ├── summarizer.py      # Agent 2: Article summarization  
-│   └── communicator.py    # Agent 3: Email generation
+│   ├── news_fetcher.py     # Agent 1: Google News, PubMed, arXiv fetcher
+│   ├── summarizer.py       # Agent 2: Executive bullet-point summarizer
+│   ├── communicator.py     # Agent 3: Executive email & Slack drafter
+│   └── workflow.py         # Multi-agent pipeline orchestrator
 ├── utils/
 │   ├── __init__.py
-│   └── config.py          # Configuration management
-├── requirements.txt       # Python dependencies
-├── .env                  # Environment variables
-└── README.md             # This file
+│   └── config.py           # Environment & LLM provider configuration
+└── tests/
+    └── test_pipeline.py    # Unit & end-to-end pipeline tests
 ```
-
-## Customization
-
-- Modify `max_articles` in the sidebar to fetch more/fewer articles
-- Edit the prompts in `summarizer.py` and `communicator.py` to adjust output style
-- Add new news sources by extending the `NewsFetcher` class
-
-## Troubleshooting
-
-- **API Key Error**: Make sure your OpenAI API key is valid and has credits
-- **No Articles Found**: Try different keywords or check your internet connection  
-- **Slow Performance**: Reduce the number of max articles in the sidebar
-
-## License

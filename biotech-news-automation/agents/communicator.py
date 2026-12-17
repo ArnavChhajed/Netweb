@@ -1,76 +1,118 @@
-from openai import OpenAI
-from typing import List, Dict
+"""Agent 3 (Communicator): Generates professional executive email drafts and Slack updates."""
+
+from __future__ import annotations
+
 from datetime import datetime
+from typing import Dict, List, Optional
+
+from openai import OpenAI
+
+from utils.config import LLM_PROVIDERS
+
 
 class Communicator:
-    """Agent 3: Generates professional email drafts and communications"""
-    
-    def __init__(self, api_key: str):
-        self.client = OpenAI(api_key=api_key)
-    
+    """Agent 3: Generates executive-ready email drafts and Slack messages from summaries."""
+
+    def __init__(
+        self,
+        api_key: str = "",
+        provider: str = "openai",
+        model: Optional[str] = None,
+        client: Optional[OpenAI] = None,
+    ):
+        self.provider = provider if provider in LLM_PROVIDERS else "demo"
+        self.model = model or LLM_PROVIDERS[self.provider]["default_model"]
+        self.api_key = api_key.strip()
+
+        if client is not None:
+            self.client: Optional[OpenAI] = client
+        elif self.provider != "demo" and self.api_key:
+            base_url = LLM_PROVIDERS[self.provider]["base_url"]
+            self.client = OpenAI(api_key=self.api_key, base_url=base_url, timeout=60.0)
+        else:
+            self.provider = "demo"
+            self.client = None
+
     def generate_email(self, topic: str, summaries: List[Dict]) -> str:
-        """Generate a professional email draft"""
+        """Generate a polished executive email draft."""
+        if self.client is None or self.provider == "demo":
+            return self._demo_email(topic, summaries)
+
         try:
-            # Prepare summary content
-            summary_content = ""
-            for i, summary in enumerate(summaries, 1):
-                summary_content += f"\n{i}. {summary['title']} ({summary['source']})\n"
-                for bullet in summary['bullets']:
-                    summary_content += f"   • {bullet}\n"
-                summary_content += f"   [Read more: {summary['url']}]\n"
-            
-            prompt = f"""
-            Create a professional email for executives summarizing today's biotech news on "{topic}".
-            
-            Content to include:
-            {summary_content}
-            
-            Requirements:
-            - Professional, executive-appropriate tone
-            - Clear subject line
-            - Brief opening paragraph explaining the purpose
-            - Well-organized summary of key developments
-            - Professional closing
-            - Include relevant URLs for further reading
-            
-            Format as a complete email ready to send.
-            """
-            
+            summary_content = self._format_summary_block(summaries)
+            prompt = (
+                f'Create a professional email for executives summarizing today\'s biotech news on "{topic}".\n\n'
+                f"Content to include:\n{summary_content}\n\n"
+                "Requirements:\n"
+                "- Professional, executive-appropriate tone\n"
+                "- Clear Subject line\n"
+                "- Brief opening paragraph explaining the purpose\n"
+                "- Well-organized summary of key developments\n"
+                "- Professional closing\n"
+                "- Include relevant URLs for further reading\n\n"
+                "Format as a complete email ready to send."
+            )
+
             response = self.client.chat.completions.create(
-                model="gpt-3.5-turbo",
+                model=self.model,
                 messages=[{"role": "user", "content": prompt}],
                 max_tokens=800,
-                temperature=0.4
+                temperature=0.4,
             )
-            
-            email_draft = response.choices[0].message.content.strip()
-            
-            # Add timestamp
+            email_draft = (response.choices[0].message.content or "").strip()
+            if not email_draft:
+                return self._demo_email(topic, summaries)
+
             timestamp = datetime.now().strftime("%B %d, %Y")
-            email_draft = f"Generated on: {timestamp}\n\n{email_draft}"
-            
-            return email_draft
-            
-        except Exception as e:
-            return f"Error generating email: {str(e)}"
-    
+            return f"Generated on: {timestamp}\n\n{email_draft}"
+        except Exception as exc:
+            return f"Error generating email: {exc}"
+
     def generate_slack_message(self, topic: str, summaries: List[Dict]) -> str:
-        """Generate a Slack message format"""
+        """Generate a formatted Slack message ready to paste into a team channel."""
         try:
-            summary_content = ""
+            blocks: List[str] = []
             for summary in summaries:
-                summary_content += f"• *{summary['title']}*\n"
-                for bullet in summary['bullets']:
-                    summary_content += f"  ◦ {bullet}\n"
-                summary_content += f"  <{summary['url']}|Read more>\n\n"
-            
-            slack_message = f"""🧬 *Biotech News Update: {topic}*
+                lines = [f"• *{summary['title']}* ({summary.get('source', 'News')})"]
+                for bullet in summary.get("bullets", []):
+                    lines.append(f"  ◦ {bullet}")
+                if summary.get("url"):
+                    lines.append(f"  <{summary['url']}|Read more>")
+                blocks.append("\n".join(lines))
 
-{summary_content}
+            body = "\n\n".join(blocks)
+            return (
+                f"🧬 *Biotech News Update: {topic}*\n\n"
+                f"{body}\n\n"
+                "_Generated by Biotech News Automation System_"
+            )
+        except Exception as exc:
+            return f"Error generating Slack message: {exc}"
 
-_Generated by Biotech News Automation System_"""
-            
-            return slack_message
-            
-        except Exception as e:
-            return f"Error generating Slack message: {str(e)}"
+    @staticmethod
+    def _format_summary_block(summaries: List[Dict]) -> str:
+        parts: List[str] = []
+        for i, summary in enumerate(summaries, 1):
+            lines = [f"{i}. {summary['title']} ({summary.get('source', 'News')})"]
+            for bullet in summary.get("bullets", []):
+                lines.append(f"   • {bullet}")
+            if summary.get("url"):
+                lines.append(f"   [Read more: {summary['url']}]")
+            parts.append("\n".join(lines))
+        return "\n\n".join(parts)
+
+    def _demo_email(self, topic: str, summaries: List[Dict]) -> str:
+        """Deterministic executive email template for Demo Mode (no API key required)."""
+        timestamp = datetime.now().strftime("%B %d, %Y")
+        summary_block = self._format_summary_block(summaries)
+        return (
+            f"Generated on: {timestamp}\n\n"
+            f"Subject: Executive Biotech Briefing — {topic} ({timestamp})\n\n"
+            "Dear Leadership Team,\n\n"
+            f'Below is our curated briefing covering the latest developments in "{topic}" '
+            "from Google News, PubMed, and arXiv:\n\n"
+            f"{summary_block}\n\n"
+            "Please let me know if you would like a deeper dive into any of these items.\n\n"
+            "Best regards,\n"
+            "Biotech Intelligence Team"
+        )
