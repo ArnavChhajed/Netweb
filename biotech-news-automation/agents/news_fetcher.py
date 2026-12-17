@@ -21,6 +21,23 @@ REQUEST_TIMEOUT_S = 15
 USER_AGENT = "BiotechNewsAutomation/1.0 (+https://github.com/ArnavChhajed/Netweb)"
 
 
+def _extract_xml_text(element: ET.Element) -> str:
+    """Extract text from a PubMed XML element while preserving superscripts (e.g., 10<sup>5</sup> -> 10^5)."""
+    chunks: List[str] = []
+    if element.text:
+        chunks.append(element.text)
+    for child in element:
+        child_text = _extract_xml_text(child)
+        tag = child.tag.lower().rsplit("}", 1)[-1]
+        if tag == "sup" and child_text.strip():
+            chunks.append(f"^{child_text.strip()}")
+        else:
+            chunks.append(child_text)
+        if child.tail:
+            chunks.append(child.tail)
+    return "".join(chunks)
+
+
 def _clean_text(raw: str, max_len: int = 350, strip_html: bool = True) -> str:
     """Optionally strip HTML tags, unescape entities, collapse whitespace, and truncate cleanly."""
     if not raw:
@@ -213,9 +230,9 @@ class NewsFetcher:
                 if pmid_el is None or not pmid_el.text:
                     continue
                 parts = [
-                    "".join(ab.itertext()).strip()
+                    _extract_xml_text(ab).strip()
                     for ab in article_el.findall(".//Abstract/AbstractText")
-                    if "".join(ab.itertext()).strip()
+                    if _extract_xml_text(ab).strip()
                 ]
                 if parts:
                     abstracts[pmid_el.text.strip()] = _clean_text(
