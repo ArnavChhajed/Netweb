@@ -127,12 +127,15 @@ def main() -> None:
         if provider == "demo":
             st.info("Demo Mode uses local extractive summaries and a built-in executive email template — no API key needed.")
         else:
-            api_key = st.text_input(
+            env_key = get_api_key_for_provider(provider, config)
+            entered_key = st.text_input(
                 f"{LLM_PROVIDERS[provider]['label']} API Key",
                 type="password",
-                value=get_api_key_for_provider(provider, config),
-                help=f"Set {LLM_PROVIDERS[provider]['env_var']} in .env or enter it here.",
+                value="",
+                placeholder="Using server .env key (leave blank) or enter your own" if env_key else "Enter API key",
+                help=f"Set {LLM_PROVIDERS[provider]['env_var']} in .env or enter a key here. Server keys are never sent to the browser.",
             )
+            api_key = entered_key.strip() or env_key
             model = st.text_input(
                 "Model",
                 value=config["model"] if provider == config["provider"] else LLM_PROVIDERS[provider]["default_model"],
