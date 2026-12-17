@@ -21,13 +21,14 @@ REQUEST_TIMEOUT_S = 15
 USER_AGENT = "BiotechNewsAutomation/1.0 (+https://github.com/ArnavChhajed/Netweb)"
 
 
-def _clean_text(raw: str, max_len: int = 350) -> str:
-    """Strip HTML tags, unescape entities, collapse whitespace, and truncate cleanly."""
+def _clean_text(raw: str, max_len: int = 350, strip_html: bool = True) -> str:
+    """Optionally strip HTML tags, unescape entities, collapse whitespace, and truncate cleanly."""
     if not raw:
         return ""
-    text = html.unescape(_HTML_TAG_RE.sub(" ", raw))
+    text = html.unescape(_HTML_TAG_RE.sub(" ", raw)) if strip_html else raw
     text = _WHITESPACE_RE.sub(" ", text).strip()
-    text = re.sub(r"\s+([.,!?;:])", r"\1", text)
+    if strip_html:
+        text = re.sub(r"\s+([.,!?;:])", r"\1", text)
     if len(text) > max_len:
         return text[: max_len - 3].rstrip() + "..."
     return text
@@ -183,7 +184,7 @@ class NewsFetcher:
                     {
                         "title": title,
                         "url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
-                        "description": _clean_text(description, max_len=600),
+                        "description": _clean_text(description, max_len=600, strip_html=False),
                         "date": self._parse_date(pubdate),
                         "source": "PubMed",
                     }
@@ -217,7 +218,9 @@ class NewsFetcher:
                     if "".join(ab.itertext()).strip()
                 ]
                 if parts:
-                    abstracts[pmid_el.text.strip()] = _clean_text(" ".join(parts), max_len=500)
+                    abstracts[pmid_el.text.strip()] = _clean_text(
+                        " ".join(parts), max_len=500, strip_html=False
+                    )
             return abstracts
         except Exception:
             return {}
