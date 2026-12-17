@@ -230,7 +230,7 @@ class NewsFetcher:
     def _parse_date(self, date_str: str) -> datetime:
         """Parse varied RSS/API date strings into a naive UTC datetime for safe sorting."""
         if not date_str:
-            return datetime.now(timezone.utc).replace(tzinfo=None)
+            return datetime(1970, 1, 1)
 
         raw = date_str.strip()
 
@@ -243,7 +243,7 @@ class NewsFetcher:
         except Exception:
             pass
 
-        # ISO 8601 and PubMed date variants
+        # ISO 8601 and standard date variants
         formats = (
             "%Y-%m-%dT%H:%M:%SZ",
             "%Y-%m-%dT%H:%M:%S%z",
@@ -261,4 +261,18 @@ class NewsFetcher:
             except ValueError:
                 continue
 
-        return datetime.now(timezone.utc).replace(tzinfo=None)
+        # Compound PubMed issue dates such as "2015 Nov-Dec", "2023 May 1-15", "2024 Winter"
+        m = re.match(r"^(\d{4})(?:\s+([A-Za-z]{3})[A-Za-z\-]*(?:\s+(\d{1,2}))?)?", raw)
+        if m:
+            year = int(m.group(1))
+            month_abbr = m.group(2)
+            day = int(m.group(3)) if m.group(3) else 1
+            if month_abbr:
+                try:
+                    month = datetime.strptime(month_abbr, "%b").month
+                    return datetime(year, month, min(day, 28))
+                except ValueError:
+                    pass
+            return datetime(year, 1, 1)
+
+        return datetime(1970, 1, 1)
