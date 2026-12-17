@@ -48,6 +48,20 @@ SAMPLE_PUBMED_SUMMARY = {
         },
     }
 }
+SAMPLE_PUBMED_EFETCH = """<?xml version="1.0" encoding="UTF-8"?>
+<PubmedArticleSet>
+  <PubmedArticle>
+    <MedlineCitation>
+      <PMID>39000001</PMID>
+      <Article>
+        <Abstract>
+          <AbstractText>Lipid nanoparticles achieved 92% gene editing efficiency in liver tissue.</AbstractText>
+        </Abstract>
+      </Article>
+    </MedlineCitation>
+  </PubmedArticle>
+</PubmedArticleSet>
+"""
 
 
 def _mock_response(text: str = "", json_data=None):
@@ -72,9 +86,12 @@ def test_news_fetcher_all_three_sources_and_sorting():
             assert "+" in url or "%20" in url  # URL-encoded query
             return _mock_response(text=SAMPLE_GOOGLE_RSS)
         if "esearch.fcgi" in url:
+            assert kwargs["params"]["sort"] == "pub date"
             return _mock_response(json_data=SAMPLE_PUBMED_SEARCH)
         if "esummary.fcgi" in url:
             return _mock_response(json_data=SAMPLE_PUBMED_SUMMARY)
+        if "efetch.fcgi" in url:
+            return _mock_response(text=SAMPLE_PUBMED_EFETCH)
         if "arxiv.org" in url:
             return _mock_response(text=SAMPLE_ARXIV_ATOM)
         raise AssertionError(f"Unexpected URL: {url}")
@@ -90,6 +107,35 @@ def test_news_fetcher_all_three_sources_and_sorting():
     assert [a["source"] for a in articles] == ["arXiv", "PubMed", "Google News"]
     assert "<p>" not in articles[2]["description"]
     assert articles[1]["url"] == "https://pubmed.ncbi.nlm.nih.gov/39000001/"
+    assert "92% gene editing efficiency" in articles[1]["description"]
+
+
+def test_parse_date_compound_pubmed_and_unknown():
+    fetcher = NewsFetcher()
+    assert fetcher._parse_date("2015 Nov-Dec") == datetime(2015, 11, 1)
+    assert fetcher._parse_date("2024 Winter") == datetime(2024, 1, 1)
+    assert fetcher._parse_date("not-a-date") == datetime(1970, 1, 1)
+
+
+def test_empty_sources_do_not_underfill():
+    fetcher = NewsFetcher()
+    pubmed_items = [
+        {
+            "title": f"Paper {i}",
+            "url": f"https://pubmed.ncbi.nlm.nih.gov/{i}/",
+            "description": "Abstract",
+            "date": datetime(2026, 12, i + 1),
+            "source": "PubMed",
+        }
+        for i in range(6)
+    ]
+    with (
+        patch.object(fetcher, "_fetch_google_news", return_value=[]),
+        patch.object(fetcher, "_fetch_arxiv", return_value=[]),
+        patch.object(fetcher, "_fetch_pubmed", side_effect=lambda _t, n: pubmed_items[:n]),
+    ):
+        articles = fetcher.fetch_news("rare biotech topic", max_articles=6)
+    assert len(articles) == 6
 
 
 def test_summarizer_demo_mode_and_bullet_parsing():
