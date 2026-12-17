@@ -62,8 +62,9 @@ class NewsFetcher:
         if not active_sources:
             active_sources = list(DEFAULT_SOURCES)
 
-        # Request slightly more per source so deduplication or empty sources still hit max_articles.
-        per_source = max(2, (max_articles + len(active_sources) - 1) // len(active_sources) + 1)
+        # Request up to max_articles per source so empty sources never leave briefings underfilled;
+        # round-robin interleaving below still balances all active sources before slicing.
+        per_source = max(1, max_articles)
 
         fetchers = {
             "google_news": self._fetch_google_news,
