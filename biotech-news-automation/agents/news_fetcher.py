@@ -126,7 +126,7 @@ class NewsFetcher:
                 "db": "pubmed",
                 "term": f"{topic}",
                 "retmax": max_articles,
-                "sort": "pub+date",
+                "sort": "pub date",
                 "retmode": "json",
             }
             search_resp = requests.get(
