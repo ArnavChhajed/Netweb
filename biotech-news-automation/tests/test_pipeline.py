@@ -43,7 +43,8 @@ SAMPLE_PUBMED_SUMMARY = {
         "39000001": {
             "title": "Next-generation CRISPR delivery nanoparticles.",
             "fulljournalname": "Nature Biotechnology",
-            "pubdate": "2026 Dec 02",
+            "pubdate": "2027 Dec",
+            "epubdate": "2026 Dec 02",
             "authors": [{"name": "Smith J"}, {"name": "Doe A"}],
         },
     }

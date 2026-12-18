@@ -188,11 +188,13 @@ class NewsFetcher:
                 authors = [a.get("name", "") for a in item.get("authors", [])[:3] if a.get("name")]
                 author_str = ", ".join(authors) + (" et al." if len(item.get("authors", [])) > 3 else "")
                 pubdate = item.get("pubdate", "")
+                epubdate = item.get("epubdate", "")
+                effective_date_str = epubdate or pubdate
                 desc_parts = [f"Published in {journal}"]
                 if author_str:
                     desc_parts.append(f"by {author_str}")
-                if pubdate:
-                    desc_parts.append(f"({pubdate})")
+                if effective_date_str:
+                    desc_parts.append(f"({effective_date_str})")
                 citation = " ".join(desc_parts) + "."
                 abstract = abstracts.get(pmid, "")
                 description = f"{abstract} ({citation})" if abstract else citation
@@ -202,7 +204,7 @@ class NewsFetcher:
                         "title": title,
                         "url": f"https://pubmed.ncbi.nlm.nih.gov/{pmid}/",
                         "description": _clean_text(description, max_len=600, strip_html=False),
-                        "date": self._parse_date(pubdate),
+                        "date": self._parse_date(effective_date_str),
                         "source": "PubMed",
                     }
                 )
